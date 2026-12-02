@@ -24,9 +24,6 @@
     "enabled": true,
     "rules": {
       "preset": "recommended",
-      "correctness": {
-        "noUnusedVariables": "off"
-      },
       "suspicious": {
         "noRedundantUseStrict": "off"
       },

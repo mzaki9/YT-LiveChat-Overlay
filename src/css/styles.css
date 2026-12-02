@@ -13,15 +13,34 @@
   left: 70%;
   width: 25%;
   height: 80%;
-  background-color: rgba(0, 0, 0, 0.5);
+  background-color: rgba(0, 0, 0, var(--yt-overlay-bg-alpha, 0.5));
   z-index: 2147483647;
   overflow: hidden;
   border-radius: 16px;
   box-shadow: 0 18px 48px rgba(0, 0, 0, 0.45);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
+  transition: background-color 0.2s ease;
   animation: fadeOut 0.1s ease forwards;
   border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+#overlay-chat-container.hover-opacity:hover,
+#overlay-chat-container.hover-opacity.settings-open {
+  background-color: rgba(0, 0, 0, var(--yt-overlay-hover-bg-alpha, 0.8));
+}
+
+#overlay-chat-container.click-through,
+#overlay-chat-container.click-through #drag-handle,
+#overlay-chat-container.click-through #chat-iframe-container,
+#overlay-chat-container.click-through #chat-iframe-container iframe,
+#overlay-chat-container.click-through .resize-handle {
+  pointer-events: none !important;
+}
+
+#overlay-chat-container.click-through #drag-handle,
+#overlay-chat-container.click-through .resize-handle {
+  opacity: 0 !important;
 }
 
 #overlay-chat-container.show {
@@ -38,14 +57,14 @@
   border-radius: 0;
 }
 
-#overlay-chat-container.seamless #resize-handle {
+#overlay-chat-container.seamless .resize-handle {
   opacity: 0;
   pointer-events: none;
   border-radius: 0;
 }
 
-#overlay-chat-container.seamless:hover #resize-handle,
-#overlay-chat-container.seamless.resizing #resize-handle {
+#overlay-chat-container.seamless:hover .resize-handle,
+#overlay-chat-container.seamless.resizing .resize-handle {
   opacity: 1;
   pointer-events: auto;
 }
@@ -131,10 +150,10 @@
   background: transparent;
 }
 
-#toggle-chat-overlay {
+#toggle-chat-overlay,
+#lock-chat-overlay {
   position: absolute;
   top: 12px;
-  right: 12px;
   z-index: 2147483648;
   background-color: rgba(33, 33, 33, 0.8);
   color: white;
@@ -152,9 +171,22 @@
   height: 32px;
 }
 
+#toggle-chat-overlay {
+  right: 12px;
+}
+
+#lock-chat-overlay {
+  right: 52px;
+}
+
 .ytp-fullscreen #toggle-chat-overlay {
   top: 70px;
   right: 18px;
+}
+
+.ytp-fullscreen #lock-chat-overlay {
+  top: 70px;
+  right: 58px;
 }
 
 ytd-watch-flexy[theater]:not([fullscreen]) #toggle-chat-overlay,
@@ -163,26 +195,59 @@ ytd-watch-grid[theater]:not([fullscreen]) #toggle-chat-overlay {
   right: 18px;
 }
 
-#toggle-chat-overlay:hover {
+ytd-watch-flexy[theater]:not([fullscreen]) #lock-chat-overlay,
+ytd-watch-grid[theater]:not([fullscreen]) #lock-chat-overlay {
+  top: 60px;
+  right: 58px;
+}
+
+#toggle-chat-overlay:hover,
+#lock-chat-overlay:hover {
   background-color: rgba(33, 33, 33, 0.95);
   border-color: rgba(255, 255, 255, 0.4);
 }
 
-#toggle-chat-overlay.show {
+#lock-chat-overlay.locked {
+  background-color: rgba(62, 166, 255, 0.85);
+  border-color: rgba(120, 195, 255, 0.9);
+}
+
+#lock-chat-overlay.locked:hover {
+  background-color: rgba(62, 166, 255, 0.95);
+  border-color: #fff;
+}
+
+#toggle-chat-overlay.show,
+#lock-chat-overlay.show {
   opacity: 0.8;
   visibility: visible;
 }
 
-#toggle-chat-overlay.show:hover {
+#toggle-chat-overlay.show:hover,
+#lock-chat-overlay.show:hover {
   opacity: 1;
 }
 
-#toggle-chat-overlay svg {
+.html5-video-player.ytp-autohide #toggle-chat-overlay.show:not(:hover):not(:focus-visible),
+.html5-video-player.ytp-autohide #lock-chat-overlay.show:not(:hover):not(:focus-visible) {
+  opacity: 0;
+  pointer-events: none;
+}
+
+#toggle-chat-overlay svg,
+#lock-chat-overlay svg {
   color: white;
 }
 
-#resize-handle {
+.resize-handle {
   position: absolute;
+  width: 14px;
+  height: 14px;
+  z-index: 100;
+  transition: background-color 0.2s ease, width 0.2s ease, height 0.2s ease;
+}
+
+.resize-handle-se {
   bottom: 0;
   right: 0;
   width: 16px;
@@ -190,8 +255,27 @@ ytd-watch-grid[theater]:not([fullscreen]) #toggle-chat-overlay {
   background-color: rgba(255, 255, 255, 0.5);
   cursor: nwse-resize;
   border-radius: 0 0 16px 0;
-  z-index: 100;
-  transition: background-color 0.2s ease;
+}
+
+.resize-handle-sw {
+  bottom: 0;
+  left: 0;
+  cursor: nesw-resize;
+  border-radius: 0 0 0 16px;
+}
+
+.resize-handle-nw {
+  top: 0;
+  left: 0;
+  cursor: nwse-resize;
+  border-radius: 16px 0 0 0;
+}
+
+.resize-handle-ne {
+  top: 0;
+  right: 0;
+  cursor: nesw-resize;
+  border-radius: 0 16px 0 0;
 }
 
 #overlay-chat-container.resizing {
@@ -204,8 +288,13 @@ ytd-watch-grid[theater]:not([fullscreen]) #toggle-chat-overlay {
   box-shadow: none;
 }
 
-#resize-handle:hover,
-#overlay-chat-container.resizing #resize-handle {
+.resize-handle:hover,
+#overlay-chat-container.resizing .resize-handle {
+  background-color: rgba(255, 255, 255, 0.45);
+}
+
+.resize-handle-se:hover,
+#overlay-chat-container.resizing .resize-handle-se {
   background-color: rgba(255, 255, 255, 0.8);
   width: 18px;
   height: 18px;
@@ -214,7 +303,7 @@ ytd-watch-grid[theater]:not([fullscreen]) #toggle-chat-overlay {
 #settings-icon {
   position: absolute;
   top: 2px;
-  right: 6px;
+  right: 16px;
   width: 16px;
   height: 16px;
   opacity: 0;
@@ -232,6 +321,11 @@ ytd-watch-grid[theater]:not([fullscreen]) #toggle-chat-overlay {
   position: absolute;
   top: 30px;
   right: 8px;
+  width: 248px;
+  max-height: calc(100% - 42px);
+  overflow-y: auto;
+  box-sizing: border-box;
+  scrollbar-width: thin;
   background-color: rgba(18, 18, 18, 0.92);
   padding: 10px;
   border-radius: 10px;
@@ -250,12 +344,54 @@ ytd-watch-grid[theater]:not([fullscreen]) #toggle-chat-overlay {
 .opacity-control {
   display: flex;
   align-items: center;
-  gap: 10px;
+  justify-content: space-between;
+  gap: 8px;
   color: var(--yt-sys-color-baseline--text-primary, #f1f1f1);
 }
 
+.opacity-control + .opacity-control {
+  margin-top: 8px;
+}
+
+.opacity-control label {
+  flex: 1;
+  font-size: 12px;
+}
+
 .opacity-control input {
-  width: 100px;
+  width: 84px;
+}
+
+.slider-value {
+  min-width: 34px;
+  text-align: right;
+  font-size: 11px;
+  opacity: 0.8;
+}
+
+.preset-controls {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.preset-btn {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--yt-sys-color-baseline--text-primary, #f1f1f1);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 6px;
+  padding: 5px 4px;
+  font-size: 11px;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.preset-btn:hover {
+  background: rgba(255, 255, 255, 0.18);
+  border-color: rgba(255, 255, 255, 0.3);
 }
 
 .toggle-control {

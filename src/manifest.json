@@ -6,9 +6,6 @@
   "icons": {
     "48": "icon.png"
   },
-  "permissions": [
-    "storage"
-  ],
   "host_permissions": [
     "https://www.youtube.com/*"
   ],
@@ -18,10 +15,12 @@
         "*://*.youtube.com/*"
       ],
       "js": [
-        "js/utils.js",
-        "js/theater-layout.js",
-        "js/performance.js",
+        "js/store.js",
+        "js/youtube.js",
         "js/ui.js",
+        "js/theater-layout.js",
+        "js/chat-iframe.js",
+        "js/settings.js",
         "js/overlay.js",
         "js/content.js"
       ],
@@ -29,6 +28,16 @@
         "css/styles.css"
       ],
       "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "*://*.youtube.com/live_chat*"
+      ],
+      "css": [
+        "css/chat-iframe.css"
+      ],
+      "all_frames": true,
+      "run_at": "document_start"
     }
   ],
   "action": {
@@ -43,7 +52,12 @@
   "browser_specific_settings": {
     "gecko": {
       "id": "{c67d2cdf-97be-48a5-b6d1-3f26a7c94294}",
-      "strict_min_version": "113.0"
+      "strict_min_version": "142.0",
+      "data_collection_permissions": {
+        "required": [
+          "none"
+        ]
+      }
     }
   }
 }

@@ -4,3 +4,4 @@ skills-lock.json
 /.playwright-mcp/
 /test-results/
 node_modules/
+web-ext-artifacts/

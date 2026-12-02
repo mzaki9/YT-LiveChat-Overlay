@@ -4,23 +4,71 @@ const webExt = require("web-ext");
 
 const projectRoot = path.join(__dirname, "..");
 const srcDir = path.join(projectRoot, "src");
-const chromeManifest = path.join(srcDir, "manifest.json");
-const firefoxManifest = path.join(srcDir, "manifest-firefox.json");
-const backupManifest = path.join(srcDir, "manifest-chrome.bak");
+const manifestPath = path.join(srcDir, "manifest.json");
+const packagePath = path.join(projectRoot, "package.json");
+
+function collectManifestAssets(manifest) {
+  const assets = new Set();
+
+  if (manifest.icons && typeof manifest.icons === "object") {
+    for (const iconPath of Object.values(manifest.icons)) {
+      if (typeof iconPath === "string") assets.add(iconPath);
+    }
+  }
+
+  if (typeof manifest.action?.default_icon === "string") {
+    assets.add(manifest.action.default_icon);
+  } else if (
+    manifest.action?.default_icon &&
+    typeof manifest.action.default_icon === "object"
+  ) {
+    for (const iconPath of Object.values(manifest.action.default_icon)) {
+      if (typeof iconPath === "string") assets.add(iconPath);
+    }
+  }
+
+  for (const cs of manifest.content_scripts || []) {
+    for (const jsFile of cs.js || []) assets.add(jsFile);
+    for (const cssFile of cs.css || []) assets.add(cssFile);
+  }
+
+  for (const bgScript of manifest.background?.scripts || []) {
+    assets.add(bgScript);
+  }
+  if (typeof manifest.background?.service_worker === "string") {
+    assets.add(manifest.background.service_worker);
+  }
+
+  return Array.from(assets);
+}
 
 async function lint() {
-  console.log("Linting Chrome manifest...");
-  await webExt.cmd.lint({ sourceDir: srcDir }, { shouldExitProgram: false });
+  const pkg = JSON.parse(fs.readFileSync(packagePath, "utf8"));
+  const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
 
-  console.log("Linting Firefox manifest...");
-  fs.copyFileSync(chromeManifest, backupManifest);
-  fs.copyFileSync(firefoxManifest, chromeManifest);
+  if (manifest.version !== pkg.version) {
+    throw new Error(
+      `Manifest version (${manifest.version}) does not match package.json version (${pkg.version})`,
+    );
+  }
 
-  try {
-    await webExt.cmd.lint({ sourceDir: srcDir }, { shouldExitProgram: false });
-  } finally {
-    fs.copyFileSync(backupManifest, chromeManifest);
-    fs.unlinkSync(backupManifest);
+  const assets = collectManifestAssets(manifest);
+  const missing = assets.filter(
+    (relPath) => !fs.existsSync(path.join(srcDir, relPath)),
+  );
+  if (missing.length > 0) {
+    throw new Error(
+      `Missing files referenced in manifest.json: ${missing.join(", ")}`,
+    );
+  }
+
+  console.log("Linting extension manifest...");
+  const result = await webExt.cmd.lint(
+    { sourceDir: srcDir },
+    { shouldExitProgram: false },
+  );
+  if (result?.summary?.errors > 0) {
+    throw new Error(`web-ext lint reported ${result.summary.errors} error(s)`);
   }
 }
 
