@@ -15,6 +15,8 @@
   let fullscreenChangeListener;
   let messageListener;
   let urlObserver;
+  let urlObserverTargets = [];
+  let visibilityChangeListener;
   let injectionInterval;
   let injectionTimeout;
   let lifecycleInterval;
@@ -325,9 +327,17 @@
       );
       fullscreenChangeListener = null;
     }
+    if (visibilityChangeListener) {
+      document.removeEventListener(
+        "visibilitychange",
+        visibilityChangeListener,
+      );
+      visibilityChangeListener = null;
+    }
     if (urlObserver) {
       urlObserver.disconnect();
       urlObserver = null;
+      urlObserverTargets = [];
     }
     if (playerFullscreenObserver) {
       playerFullscreenObserver.disconnect();
@@ -530,8 +540,30 @@
     return true;
   }
 
+  function getUrlObserverTargets() {
+    const scoped = Array.from(
+      document.querySelectorAll(
+        "#secondary, #chat-container, #panels-full-bleed-container",
+      ),
+    );
+    if (scoped.length > 0) return scoped;
+    return document.body ? [document.body] : [];
+  }
+
   function setupUrlObserver() {
+    const nextTargets = getUrlObserverTargets();
+    const isSameTargets =
+      urlObserver &&
+      nextTargets.length === urlObserverTargets.length &&
+      nextTargets.every((el, idx) => el === urlObserverTargets[idx]);
+    if (isSameTargets) return;
+
     if (urlObserver) urlObserver.disconnect();
+    urlObserverTargets = nextTargets;
+    if (nextTargets.length === 0) {
+      urlObserver = null;
+      return;
+    }
 
     const callback = ui.debounce((mutations) => {
       const newVid = youtube.getVideoId();
@@ -576,7 +608,9 @@
     }, 250);
 
     urlObserver = new MutationObserver(callback);
-    urlObserver.observe(document.body, { childList: true, subtree: true });
+    for (const target of nextTargets) {
+      urlObserver.observe(target, { childList: true, subtree: true });
+    }
   }
 
   function initializeLifecycle() {
@@ -632,8 +666,7 @@
       nativeTheaterLayoutController.init();
     }
 
-    if (lifecycleInterval) return;
-    lifecycleInterval = setInterval(() => {
+    function lifecycleTick() {
       const newVid = youtube.getVideoId();
       if (newVid && newVid !== currentVideoId) {
         handleVideoChange(newVid);
@@ -641,6 +674,7 @@
       }
       setupPlayerFullscreenObserver();
       setupWatchModeObserver();
+      setupUrlObserver();
       if (!youtube.isOverlayActiveView(store.get("theaterMode"))) {
         if (overlayChatContainer?.isConnected) {
           removeOverlayDom();
@@ -661,7 +695,33 @@
       if (chatIframeContainer && overlay.shouldUpgradeToNativeChat()) {
         overlay.attachChatSource(chatIframeContainer);
       }
-    }, 1000);
+    }
+
+    function startLifecycleInterval() {
+      if (lifecycleInterval || document.hidden) return;
+      lifecycleInterval = setInterval(lifecycleTick, 1000);
+    }
+
+    function stopLifecycleInterval() {
+      clearInterval(lifecycleInterval);
+      lifecycleInterval = null;
+    }
+
+    if (!visibilityChangeListener) {
+      visibilityChangeListener = () => {
+        if (document.hidden) {
+          stopLifecycleInterval();
+        } else {
+          lifecycleTick();
+          startLifecycleInterval();
+        }
+      };
+      document.addEventListener("visibilitychange", visibilityChangeListener, {
+        passive: true,
+      });
+    }
+
+    startLifecycleInterval();
   }
 
   if (document.readyState === "complete") {

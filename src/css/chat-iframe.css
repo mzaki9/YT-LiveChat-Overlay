@@ -84,13 +84,147 @@ html[data-yt-overlay-active]
 html[data-yt-overlay-active]
   :is(
     yt-live-chat-text-message-renderer #message,
-    yt-live-chat-text-message-renderer #author-name,
     yt-live-chat-header-renderer,
     #title.yt-live-chat-header-renderer,
     #view-selector yt-dropdown-menu,
     #trigger.tp-yt-paper-menu-button
   ) {
   color: #f1f1f1 !important;
+}
+
+/* Author hierarchy + preserve YouTube native role colors */
+html[data-yt-overlay-active] yt-live-chat-text-message-renderer #author-name {
+  font-weight: 600 !important;
+}
+
+html[data-yt-overlay-active]
+  yt-live-chat-text-message-renderer
+  #author-name:not(.owner):not(.moderator):not(.member):not([type="owner"]):not(
+    [type="moderator"]
+  ):not([type="member"]) {
+  color: rgba(241, 241, 241, 0.78) !important;
+}
+
+html[data-yt-overlay-active]
+  yt-live-chat-text-message-renderer
+  #author-name:is(.owner, [type="owner"]) {
+  color: #ffd600 !important;
+}
+
+html[data-yt-overlay-active]
+  yt-live-chat-text-message-renderer
+  #author-name:is(.moderator, [type="moderator"]) {
+  color: #5e84f1 !important;
+}
+
+html[data-yt-overlay-active]
+  yt-live-chat-text-message-renderer
+  #author-name:is(.member, [type="member"]) {
+  color: #45d665 !important;
+}
+
+/* Deterministic pastel colors for plain viewers */
+html[data-yt-overlay-active][data-yt-overlay-author-colors]
+  yt-live-chat-text-message-renderer
+  #author-name[data-yt-overlay-author-hashed]:not(.owner):not(.moderator):not(
+    .member
+  ):not([type="owner"]):not([type="moderator"]):not([type="member"]) {
+  color: var(--yt-overlay-author-color, rgba(241, 241, 241, 0.78)) !important;
+}
+
+/* Subtle left-border highlights for key message types */
+html[data-yt-overlay-active] yt-live-chat-paid-message-renderer {
+  border-left: 3px solid rgba(255, 214, 0, 0.85) !important;
+}
+
+html[data-yt-overlay-active] yt-live-chat-membership-item-renderer {
+  border-left: 3px solid rgba(69, 214, 101, 0.85) !important;
+}
+
+html[data-yt-overlay-active]
+  yt-live-chat-text-message-renderer[author-type="owner"] {
+  border-left: 2px solid rgba(255, 214, 0, 0.75) !important;
+  background-color: rgba(255, 214, 0, 0.06) !important;
+}
+
+html[data-yt-overlay-active]
+  yt-live-chat-text-message-renderer[author-type="moderator"] {
+  border-left: 2px solid rgba(94, 132, 241, 0.75) !important;
+}
+
+/* Narrow-container overflow protection */
+html[data-yt-overlay-active]
+  :is(
+    #item-scroller,
+    yt-live-chat-item-list-renderer,
+    #item-list,
+    #item-list #items
+  ) {
+  overflow-x: hidden !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  box-sizing: border-box !important;
+}
+
+html[data-yt-overlay-active]
+  :is(
+    yt-live-chat-text-message-renderer,
+    yt-live-chat-paid-message-renderer,
+    yt-live-chat-membership-item-renderer
+  ) {
+  box-sizing: border-box !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  padding-left: 8px !important;
+  padding-right: 8px !important;
+}
+
+html[data-yt-overlay-active] yt-live-chat-text-message-renderer #author-photo {
+  margin-right: 8px !important;
+  flex-shrink: 0 !important;
+}
+
+html[data-yt-overlay-active]
+  :is(
+    yt-live-chat-text-message-renderer #content,
+    yt-live-chat-paid-message-renderer #content,
+    yt-live-chat-membership-item-renderer #content
+  ) {
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  overflow-wrap: anywhere !important;
+  word-break: break-word !important;
+}
+
+html[data-yt-overlay-active] yt-live-chat-author-chip {
+  max-width: 100% !important;
+  min-width: 0 !important;
+  overflow: hidden !important;
+  vertical-align: middle !important;
+}
+
+html[data-yt-overlay-active]
+  yt-live-chat-author-chip
+  #author-name {
+  max-width: 100% !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  vertical-align: bottom !important;
+}
+
+html[data-yt-overlay-active]
+  :is(
+    yt-live-chat-text-message-renderer #message,
+    yt-live-chat-text-message-renderer #author-name,
+    yt-live-chat-paid-message-renderer #message,
+    yt-live-chat-paid-message-renderer #author-name,
+    yt-live-chat-membership-item-renderer #message,
+    yt-live-chat-membership-item-renderer #author-name
+  ) {
+  min-width: 0 !important;
+  overflow-wrap: anywhere !important;
+  word-break: break-word !important;
 }
 
 html[data-yt-overlay-active] yt-live-chat-text-message-renderer #timestamp {

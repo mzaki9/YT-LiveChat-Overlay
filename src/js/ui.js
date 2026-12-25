@@ -174,8 +174,9 @@
       if (pendingFrame) return;
       pendingFrame = requestAnimationFrame(() => {
         pendingFrame = 0;
-        element.style.left = `${targetLeft}px`;
-        element.style.top = `${targetTop}px`;
+        const dx = targetLeft - startLeft;
+        const dy = targetTop - startTop;
+        element.style.transform = `translate3d(${dx}px, ${dy}px, 0)`;
       });
     }
 
@@ -185,9 +186,10 @@
       if (pendingFrame) {
         cancelAnimationFrame(pendingFrame);
         pendingFrame = 0;
-        element.style.left = `${targetLeft}px`;
-        element.style.top = `${targetTop}px`;
       }
+      element.style.left = `${targetLeft}px`;
+      element.style.top = `${targetTop}px`;
+      element.style.transform = "";
       element.classList.remove("dragging");
       disableIframePointerEvents(element, false);
       saveContainerPosition(element);

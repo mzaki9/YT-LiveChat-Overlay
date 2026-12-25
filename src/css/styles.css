@@ -124,9 +124,12 @@
   cursor: grabbing;
 }
 
-#overlay-chat-container.dragging,
+#overlay-chat-container.dragging {
+  will-change: transform;
+}
+
 #overlay-chat-container.resizing {
-  will-change: transform, left, top, width, height;
+  will-change: left, top, width, height;
 }
 
 #drag-title {
@@ -134,6 +137,10 @@
   font-weight: 600;
   letter-spacing: 0.02em;
   opacity: 0.92;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 #chat-iframe-container {
@@ -308,7 +315,10 @@ ytd-watch-grid[theater]:not([fullscreen]) #lock-chat-overlay {
   width: 24px;
   height: 24px;
   margin-right: -4px;
+  padding: 0;
+  border: none;
   border-radius: 6px;
+  background: transparent;
   opacity: 0;
   transition: opacity 0.2s ease, background-color 0.15s ease;
   cursor: pointer;
@@ -316,8 +326,11 @@ ytd-watch-grid[theater]:not([fullscreen]) #lock-chat-overlay {
   z-index: 2147483649;
 }
 
-#drag-handle:hover #settings-icon,
+#overlay-chat-container:hover #settings-icon,
+#overlay-chat-container.dragging #settings-icon,
+#overlay-chat-container.resizing #settings-icon,
 #overlay-chat-container.settings-open #settings-icon,
+#overlay-chat-container:has(#settings-panel.show) #settings-icon,
 #settings-icon:focus-visible {
   opacity: 1;
 }
@@ -331,6 +344,7 @@ ytd-watch-grid[theater]:not([fullscreen]) #lock-chat-overlay {
   top: 30px;
   right: 8px;
   width: 248px;
+  max-width: calc(100% - 16px);
   max-height: calc(100% - 42px);
   overflow-y: auto;
   box-sizing: border-box;
@@ -375,6 +389,7 @@ ytd-watch-grid[theater]:not([fullscreen]) #lock-chat-overlay {
   min-width: 34px;
   text-align: right;
   font-size: 11px;
+  font-variant-numeric: tabular-nums;
   opacity: 0.8;
 }
 
@@ -490,6 +505,8 @@ html[data-yt-native-theater-normal] ytd-watch-grid[theater] ytd-live-chat-frame 
   visibility: hidden !important;
 }
 
+html[data-yt-overlay-theater-active] ytd-watch-flexy[theater],
+html[data-yt-native-theater-normal] ytd-watch-flexy[theater],
 html[data-yt-overlay-theater-active] ytd-watch-grid[theater],
 html[data-yt-native-theater-normal] ytd-watch-grid[theater] {
   --ytd-watch-flexy-chat-width: 0px !important;

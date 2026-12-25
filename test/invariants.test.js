@@ -696,6 +696,70 @@ describe("chat-iframe.js property tests", () => {
     assert.equal(banner.style.getPropertyValue("display"), "");
     assert.equal(docListeners.has("click:true"), false);
   });
+
+  it("authorColors assigns deterministic pastel hues to plain viewers, skips roles, and clears cleanly", () => {
+    const { root } = loadScripts(["store.js", "ui.js", "chat-iframe.js"]);
+    const docRoot = createFakeNode("html");
+    const body = createFakeNode("body");
+
+    const viewerA1 = createFakeNode("span");
+    viewerA1.textContent = "Alice";
+    const viewerA2 = createFakeNode("span");
+    viewerA2.textContent = "Alice";
+    const mod = createFakeNode("span");
+    mod.textContent = "ModUser";
+    mod.classList.add("moderator");
+    const owner = createFakeNode("span");
+    owner.textContent = "OwnerUser";
+    owner.setAttribute("type", "owner");
+    const member = createFakeNode("span");
+    member.textContent = "MemberUser";
+    member.classList.add("member");
+
+    const allAuthors = [viewerA1, viewerA2, mod, owner, member];
+    const doc = {
+      documentElement: docRoot,
+      body,
+      createElement: (t) => createFakeNode(t),
+      createElementNS: (_ns, t) => createFakeNode(t),
+      querySelector: () => null,
+      querySelectorAll: (sel) => {
+        if (sel === "yt-live-chat-text-message-renderer #author-name") {
+          return allAuthors;
+        }
+        if (sel === "[data-yt-overlay-author-hashed]") {
+          return allAuthors.filter(
+            (el) => el.getAttribute("data-yt-overlay-author-hashed") === "true",
+          );
+        }
+        return [];
+      },
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    };
+    const iframe = createFakeNode("iframe");
+    iframe.contentDocument = doc;
+
+    root.chatIframe.applyTheme(iframe, { authorColors: true, fontSize: 13 });
+    assert.equal(docRoot.hasAttribute("data-yt-overlay-author-colors"), true);
+    assert.equal(viewerA1.getAttribute("data-yt-overlay-author-hashed"), "true");
+    assert.equal(viewerA2.getAttribute("data-yt-overlay-author-hashed"), "true");
+    assert.equal(
+      viewerA1.style.getPropertyValue("--yt-overlay-author-color"),
+      viewerA2.style.getPropertyValue("--yt-overlay-author-color"),
+    );
+    assert.equal(mod.getAttribute("data-yt-overlay-author-hashed"), null);
+    assert.equal(owner.getAttribute("data-yt-overlay-author-hashed"), null);
+    assert.equal(member.getAttribute("data-yt-overlay-author-hashed"), null);
+
+    root.chatIframe.clearTheme(iframe);
+    assert.equal(docRoot.hasAttribute("data-yt-overlay-author-colors"), false);
+    assert.equal(viewerA1.getAttribute("data-yt-overlay-author-hashed"), null);
+    assert.equal(
+      viewerA1.style.getPropertyValue("--yt-overlay-author-color"),
+      "",
+    );
+  });
 });
 
 describe("overlay.js property tests", () => {

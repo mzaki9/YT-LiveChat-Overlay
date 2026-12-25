@@ -142,8 +142,9 @@
       "--yt-overlay-hover-bg-alpha",
       String(hoverAlpha),
     );
-    container.style.backdropFilter = `blur(${state.blur}px)`;
-    container.style.webkitBackdropFilter = `blur(${state.blur}px)`;
+    const blurValue = state.blur > 0 ? `blur(${state.blur}px)` : "none";
+    container.style.backdropFilter = blurValue;
+    container.style.webkitBackdropFilter = blurValue;
     container.classList.toggle("seamless", Boolean(state.seamless));
     container.classList.toggle("hover-opacity", Boolean(state.hoverOpacity));
     container.classList.toggle("click-through", Boolean(state.clickThrough));
@@ -151,6 +152,9 @@
     if (state.clickThrough) {
       activeSettingsPanel?.classList.remove("show");
       container.classList.remove("settings-open");
+      container
+        .querySelector("#settings-icon")
+        ?.setAttribute("aria-expanded", "false");
     }
   }
 
@@ -230,7 +234,8 @@
         key === "hideInput" ||
         key === "fontSize" ||
         key === "textShadow" ||
-        key === "compactMode"
+        key === "compactMode" ||
+        key === "authorColors"
       ) {
         chatIframe.applyThemeToAll(state, activeChatIframe);
       } else if (key === "bounds") {

@@ -11,7 +11,68 @@
     "data-yt-overlay-hide-input",
     "data-yt-overlay-text-shadow",
     "data-yt-overlay-compact",
+    "data-yt-overlay-author-colors",
   ];
+
+  const AUTHOR_PASTEL_PALETTE = [
+    "#f8a5a5",
+    "#f9c784",
+    "#f2e28d",
+    "#b9e7a2",
+    "#8ee5c6",
+    "#7dd8e8",
+    "#8fc5f8",
+    "#aab8ff",
+    "#cfb0ff",
+    "#f3a8e2",
+    "#ffb3c6",
+    "#b8e1ff",
+  ];
+
+  function hashAuthorName(name) {
+    let hash = 0;
+    for (let i = 0; i < name.length; i++) {
+      hash = (Math.imul(hash, 31) + name.charCodeAt(i)) >>> 0;
+    }
+    return hash;
+  }
+
+  function colorizeAuthorElements(scope) {
+    if (!scope?.querySelectorAll) return;
+    const authors = scope.querySelectorAll(
+      "yt-live-chat-text-message-renderer #author-name",
+    );
+    for (const el of authors) {
+      if (el.getAttribute("data-yt-overlay-author-hashed") === "true") continue;
+      if (
+        el.classList?.contains("owner") ||
+        el.classList?.contains("moderator") ||
+        el.classList?.contains("member")
+      ) {
+        continue;
+      }
+      const authorType =
+        el.getAttribute("type") ||
+        el
+          .closest?.("yt-live-chat-text-message-renderer")
+          ?.getAttribute("author-type");
+      if (
+        authorType === "owner" ||
+        authorType === "moderator" ||
+        authorType === "member"
+      ) {
+        continue;
+      }
+      const name = (el.textContent || "").trim();
+      if (!name) continue;
+      const color =
+        AUTHOR_PASTEL_PALETTE[
+          hashAuthorName(name) % AUTHOR_PASTEL_PALETTE.length
+        ];
+      el.setAttribute("data-yt-overlay-author-hashed", "true");
+      el.style.setProperty("--yt-overlay-author-color", color);
+    }
+  }
 
   let themeWatcherTimer = null;
 
@@ -256,6 +317,13 @@
           if (node.classList?.contains("yt-overlay-banner-close-btn")) continue;
           const nname = node.tagName.toLowerCase();
           if (
+            nname === "yt-live-chat-text-message-renderer" &&
+            doc.documentElement?.hasAttribute("data-yt-overlay-author-colors")
+          ) {
+            colorizeAuthorElements(node);
+            continue;
+          }
+          if (
             nname.includes("message") ||
             nname.includes("item") ||
             nname.includes("ticker")
@@ -345,10 +413,17 @@
         "data-yt-overlay-compact",
         Boolean(themeState.compactMode),
       );
+      rootEl.toggleAttribute(
+        "data-yt-overlay-author-colors",
+        Boolean(themeState.authorColors),
+      );
       rootEl.style.setProperty(
         "--yt-overlay-font-size",
         `${themeState.fontSize || 13}px`,
       );
+      if (themeState.authorColors) {
+        colorizeAuthorElements(doc);
+      }
       setupBannerInteractions(doc);
       return true;
     } catch {
@@ -369,6 +444,13 @@
         rootEl.removeAttribute(attr);
       }
       rootEl.style.removeProperty("--yt-overlay-font-size");
+      const hashedAuthors = doc.querySelectorAll(
+        "[data-yt-overlay-author-hashed]",
+      );
+      for (const el of hashedAuthors) {
+        el.removeAttribute("data-yt-overlay-author-hashed");
+        el.style.removeProperty("--yt-overlay-author-color");
+      }
     } catch {}
   }
 

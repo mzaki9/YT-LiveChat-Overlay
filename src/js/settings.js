@@ -60,6 +60,13 @@
       description: "Hide avatars and timestamps.",
     },
     {
+      id: "author-colors-toggle",
+      key: "authorColors",
+      type: "checkbox",
+      label: "Colored usernames",
+      description: "Assign consistent pastel colors to viewers.",
+    },
+    {
       id: "seamless-mode-toggle",
       key: "seamless",
       type: "checkbox",
@@ -195,8 +202,12 @@
   }
 
   function createIcon() {
-    const settingsIcon = document.createElement("div");
+    const settingsIcon = document.createElement("button");
+    settingsIcon.type = "button";
     settingsIcon.id = "settings-icon";
+    settingsIcon.setAttribute("aria-label", "Overlay settings");
+    settingsIcon.setAttribute("aria-expanded", "false");
+    settingsIcon.title = "Overlay settings";
 
     const svg = ui.createSvgElement("svg", {
       viewBox: "0 0 24 24",
@@ -237,6 +248,7 @@
       event.stopPropagation();
       const isShown = settingsPanel.classList.toggle("show");
       container.classList.toggle("settings-open", isShown);
+      settingsIcon.setAttribute("aria-expanded", String(isShown));
     };
     settingsIcon.addEventListener("click", onIconClick);
 
@@ -248,6 +260,7 @@
       ) {
         settingsPanel.classList.remove("show");
         container.classList.remove("settings-open");
+        settingsIcon.setAttribute("aria-expanded", "false");
       }
     };
     document.addEventListener("click", onDocumentClick);

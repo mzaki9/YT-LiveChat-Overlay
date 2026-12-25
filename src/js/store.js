@@ -105,6 +105,11 @@
       coerce: (value) => Boolean(value),
       write: (value) => safeSetItem("chatOverlayHoverOpacity", String(value)),
     },
+    authorColors: {
+      read: () => safeGetItem("chatOverlayAuthorColors") !== "false",
+      coerce: (value) => Boolean(value),
+      write: (value) => safeSetItem("chatOverlayAuthorColors", String(value)),
+    },
   };
 
   const state = {};
