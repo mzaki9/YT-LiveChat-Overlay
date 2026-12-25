@@ -16,6 +16,7 @@
   let messageListener;
   let urlObserver;
   let injectionInterval;
+  let injectionTimeout;
   let lifecycleInterval;
   let attachRetryInterval;
   let playerFullscreenObserver;
@@ -35,6 +36,19 @@
       document.querySelectorAll("#toggle-chat-overlay"),
     );
     const locks = Array.from(document.querySelectorAll("#lock-chat-overlay"));
+
+    const hasTrackedMismatch =
+      overlays.length > 0 &&
+      overlayChatContainer &&
+      overlays[0] !== overlayChatContainer;
+    if (hasTrackedMismatch) {
+      overlay.cleanup();
+      overlayChatContainer = null;
+      chatIframeContainer = null;
+      toggleButton = null;
+      lockButton = null;
+      return;
+    }
 
     for (const extraOverlay of overlays.slice(1)) {
       extraOverlay.remove();
@@ -60,10 +74,6 @@
     if (keyboardShortcutListener) {
       document.removeEventListener("keydown", keyboardShortcutListener);
       keyboardShortcutListener = null;
-    }
-    if (messageListener && extApi?.runtime?.onMessage) {
-      extApi.runtime.onMessage.removeListener(messageListener);
-      messageListener = null;
     }
   }
 
@@ -208,6 +218,9 @@
     const prevTheaterActive = document.documentElement.hasAttribute(
       "data-yt-overlay-theater-active",
     );
+    if (isTheaterActive) {
+      document.documentElement.removeAttribute("data-yt-native-theater-normal");
+    }
     document.documentElement.toggleAttribute(
       "data-yt-overlay-theater-active",
       isTheaterActive,
@@ -249,14 +262,26 @@
 
     if (!canShowToggle) {
       if (overlay.isVisible()) {
-        overlay.toggle(overlayChatContainer, chatIframeContainer, toggleButton);
+        overlay.setVisible(
+          false,
+          overlayChatContainer,
+          chatIframeContainer,
+          toggleButton,
+          { persist: false },
+        );
       }
       overlay.syncLockButton(lockButton);
       return;
     }
 
     if (store.get("visible") && !overlay.isVisible()) {
-      overlay.toggle(overlayChatContainer, chatIframeContainer, toggleButton);
+      overlay.setVisible(
+        true,
+        overlayChatContainer,
+        chatIframeContainer,
+        toggleButton,
+        { persist: false },
+      );
     }
     if (overlay.isVisible() && !overlay.isActiveChatIframeLoaded()) {
       startAttachRetry();
@@ -270,15 +295,27 @@
   function cleanupAllListeners() {
     clearInterval(injectionInterval);
     injectionInterval = null;
+    clearTimeout(injectionTimeout);
+    injectionTimeout = null;
     clearInterval(lifecycleInterval);
     lifecycleInterval = null;
     clearInterval(attachRetryInterval);
     attachRetryInterval = null;
 
+    if (messageListener && extApi?.runtime?.onMessage) {
+      extApi.runtime.onMessage.removeListener(messageListener);
+      messageListener = null;
+    }
+
     if (unsubscribeStore) {
       unsubscribeStore();
       unsubscribeStore = null;
     }
+
+    document.removeEventListener("yt-navigate-start", onNavigateStart);
+    document.removeEventListener("yt-navigate-finish", onNavigateFinish);
+    document.removeEventListener("yt-page-data-updated", onPageDataUpdated);
+    window.removeEventListener("popstate", onPopState);
 
     cleanupOverlayEventListeners();
     if (fullscreenChangeListener) {
@@ -380,23 +417,6 @@
       };
       document.addEventListener("keydown", keyboardShortcutListener);
 
-      messageListener = (message, _sender, sendResponse) => {
-        if (message?.type === "TOGGLE_OVERLAY") {
-          overlay.toggle(
-            overlayChatContainer,
-            chatIframeContainer,
-            toggleButton,
-          );
-          sendResponse({ success: true });
-          return true;
-        }
-        sendResponse({ error: "unknown_type" });
-        return true;
-      };
-      if (extApi?.runtime?.onMessage) {
-        extApi.runtime.onMessage.addListener(messageListener);
-      }
-
       handleFullscreenChange();
       setupUrlObserver();
       youtube.debugState("injectLiveChatOverlay:done", {
@@ -440,10 +460,14 @@
       if (attemptChatDetection()) {
         clearInterval(injectionInterval);
         injectionInterval = null;
+        clearTimeout(injectionTimeout);
+        injectionTimeout = null;
       }
     }, 1000);
 
-    setTimeout(() => {
+    clearTimeout(injectionTimeout);
+    injectionTimeout = setTimeout(() => {
+      injectionTimeout = null;
       if (injectionInterval) {
         clearInterval(injectionInterval);
         injectionInterval = null;
@@ -556,6 +580,32 @@
   }
 
   function initializeLifecycle() {
+    if (!messageListener && extApi?.runtime?.onMessage) {
+      messageListener = (message, _sender, sendResponse) => {
+        if (message?.type === "TOGGLE_OVERLAY") {
+          if (
+            !overlayChatContainer ||
+            !chatIframeContainer ||
+            !toggleButton ||
+            !youtube.isOverlayActiveView(store.get("theaterMode"))
+          ) {
+            sendResponse({ success: false, reason: "inactive_view" });
+            return true;
+          }
+          overlay.toggle(
+            overlayChatContainer,
+            chatIframeContainer,
+            toggleButton,
+          );
+          sendResponse({ success: true });
+          return true;
+        }
+        sendResponse({ error: "unknown_type" });
+        return true;
+      };
+      extApi.runtime.onMessage.addListener(messageListener);
+    }
+
     if (!unsubscribeStore) {
       unsubscribeStore = store.subscribe((key) => {
         if (key === "theaterMode") {
@@ -620,26 +670,31 @@
     window.addEventListener("load", initializeLifecycle, { once: true });
   }
 
-  document.addEventListener("yt-navigate-start", () => {
+  function onNavigateStart() {
     youtube.invalidateSignalCache();
     const oldVid = currentVideoId || youtube.getVideoId();
     if (oldVid) {
       youtube.markChatIframesStale(oldVid);
     }
     removeOverlayDom();
-  });
+  }
 
-  document.addEventListener("yt-navigate-finish", () => {
+  function onNavigateFinish() {
     handleVideoChange(youtube.getVideoId());
-  });
+  }
 
-  document.addEventListener("yt-page-data-updated", () => {
+  function onPageDataUpdated() {
     handleVideoChange(youtube.getVideoId());
-  });
+  }
 
-  window.addEventListener("popstate", () => {
+  function onPopState() {
     handleVideoChange(youtube.getVideoId());
-  });
+  }
+
+  document.addEventListener("yt-navigate-start", onNavigateStart);
+  document.addEventListener("yt-navigate-finish", onNavigateFinish);
+  document.addEventListener("yt-page-data-updated", onPageDataUpdated);
+  window.addEventListener("popstate", onPopState);
 
   window.addEventListener("unload", cleanupAllListeners);
 })();

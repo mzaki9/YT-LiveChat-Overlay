@@ -12,7 +12,7 @@
   let activeChatIframe = null;
   let activeChatSourceKind = null;
   let borrowedIframeRestoreTarget = null;
-  const pendingNativeHostRestoreIframes = new Set();
+  const pendingNativeHostRestoreIframes = new Map();
   let pendingNativeHostRestoreObserver = null;
   let activeLockButton = null;
   let activeSettingsPanel = null;
@@ -257,7 +257,14 @@
     iframe.setAttribute("data-yt-overlay-source", "live_direct");
     iframe.setAttribute("allowtransparency", "true");
 
-    iframe.addEventListener("load", () => {
+    const onManagedLoad = () => {
+      if (
+        !iframe.isConnected ||
+        iframe !== activeChatIframe ||
+        (iframe.getAttribute("src") || "") === "about:blank"
+      ) {
+        return;
+      }
       chatIframe.applyTheme(iframe, store.getAll());
       youtube.debugState("managed live iframe load", {
         src: iframe.getAttribute("src") || iframe.src || "",
@@ -265,14 +272,20 @@
         parent:
           iframe.parentElement?.id || iframe.parentElement?.tagName || "none",
       });
-    });
+    };
 
-    iframe.addEventListener("error", () => {
+    const onManagedError = () => {
+      if (!iframe.isConnected || iframe !== activeChatIframe) return;
       youtube.debugState("managed live iframe error", {
         src: iframe.getAttribute("src") || iframe.src || "",
         href: youtube.getIframeHref(iframe),
       });
-    });
+    };
+
+    iframe._ytOverlayManagedLoad = onManagedLoad;
+    iframe._ytOverlayManagedError = onManagedError;
+    iframe.addEventListener("load", onManagedLoad);
+    iframe.addEventListener("error", onManagedError);
 
     return iframe;
   }
@@ -328,6 +341,7 @@
         position: iframe.style.position,
         zIndex: iframe.style.zIndex,
         backgroundColor: iframe.style.backgroundColor,
+        pointerEvents: iframe.style.pointerEvents,
       },
     };
   }
@@ -345,6 +359,7 @@
     iframe.style.position = target.style.position;
     iframe.style.zIndex = target.style.zIndex;
     iframe.style.backgroundColor = target.style.backgroundColor;
+    iframe.style.pointerEvents = target.style.pointerEvents;
 
     if (target.placeholder?.parentNode) {
       target.placeholder.parentNode.insertBefore(
@@ -380,18 +395,25 @@
       return;
     }
 
+    const currentVideoId = youtube.getVideoId();
     const host = document.querySelector("ytd-live-chat-frame");
-    if (!host) return;
 
-    for (const iframe of Array.from(pendingNativeHostRestoreIframes)) {
+    for (const [iframe, iframeVideoId] of Array.from(
+      pendingNativeHostRestoreIframes.entries(),
+    )) {
+      if (iframeVideoId && currentVideoId && iframeVideoId !== currentVideoId) {
+        pendingNativeHostRestoreIframes.delete(iframe);
+        continue;
+      }
+      if (!host) continue;
       host.insertBefore(iframe, host.firstChild);
       pendingNativeHostRestoreIframes.delete(iframe);
     }
     cleanupNativeRestoreObserverIfIdle();
   }
 
-  function queueRestoreToNativeHost(iframe) {
-    pendingNativeHostRestoreIframes.add(iframe);
+  function queueRestoreToNativeHost(iframe, videoId) {
+    pendingNativeHostRestoreIframes.set(iframe, videoId || null);
     iframe.remove();
     if (!pendingNativeHostRestoreObserver && document.body) {
       pendingNativeHostRestoreObserver = new MutationObserver(
@@ -531,7 +553,13 @@
     attachedIframe.addEventListener(
       "load",
       () => {
-        if (activeChatIframe !== attachedIframe) return;
+        if (
+          activeChatIframe !== attachedIframe ||
+          !attachedIframe.isConnected ||
+          (attachedIframe.getAttribute("src") || "") === "about:blank"
+        ) {
+          return;
+        }
         chatIframe.applyTheme(attachedIframe, store.getAll());
         chatIframe.startThemeWatcher(attachedIframe, () => store.getAll());
       },
@@ -578,12 +606,24 @@
       const restored =
         restoreBorrowedIframe(activeChatIframe) ||
         restoreIframeToNativeHost(activeChatIframe);
-      if (!restored) queueRestoreToNativeHost(activeChatIframe);
+      if (!restored) queueRestoreToNativeHost(activeChatIframe, currentVid);
     } else {
       activeChatIframe.removeAttribute("data-yt-overlay-video");
       activeChatIframe.removeAttribute("data-yt-overlay-stale-src");
-      activeChatIframe.onload = null;
-      activeChatIframe.onerror = null;
+      if (activeChatIframe._ytOverlayManagedLoad) {
+        activeChatIframe.removeEventListener(
+          "load",
+          activeChatIframe._ytOverlayManagedLoad,
+        );
+        delete activeChatIframe._ytOverlayManagedLoad;
+      }
+      if (activeChatIframe._ytOverlayManagedError) {
+        activeChatIframe.removeEventListener(
+          "error",
+          activeChatIframe._ytOverlayManagedError,
+        );
+        delete activeChatIframe._ytOverlayManagedError;
+      }
       try {
         activeChatIframe.src = "about:blank";
       } catch {}
@@ -604,10 +644,18 @@
     return chatIframe.applyTheme(target, store.getAll());
   }
 
-  function toggle(overlayChatContainer, iframeContainer, toggleButton) {
-    isOverlayVisible = !isOverlayVisible;
-    youtube.debugState("toggleOverlayChat", () => ({
+  function setVisible(
+    nextVisible,
+    overlayChatContainer,
+    iframeContainer,
+    toggleButton,
+    options = {},
+  ) {
+    const persist = options.persist !== false;
+    isOverlayVisible = Boolean(nextVisible);
+    youtube.debugState("setOverlayVisible", () => ({
       visible: isOverlayVisible,
+      persist,
       videoId: youtube.getVideoId(),
       mode: youtube.detectChatMode(activeChatIframe),
     }));
@@ -626,7 +674,19 @@
       detachChatSource();
     }
 
-    store.set("visible", isOverlayVisible);
+    if (persist) {
+      store.set("visible", isOverlayVisible);
+    }
+  }
+
+  function toggle(overlayChatContainer, iframeContainer, toggleButton) {
+    setVisible(
+      !isOverlayVisible,
+      overlayChatContainer,
+      iframeContainer,
+      toggleButton,
+      { persist: true },
+    );
   }
 
   function isVisible() {
@@ -671,6 +731,7 @@
     createToggleButton,
     createLockButton,
     syncLockButton,
+    setVisible,
     toggle,
     attachChatSource,
     detachChatSource,

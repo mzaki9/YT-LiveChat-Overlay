@@ -11,12 +11,19 @@
     return el;
   }
 
+  function nowMs() {
+    return typeof performance !== "undefined" &&
+      typeof performance.now === "function"
+      ? performance.now()
+      : Date.now();
+  }
+
   function debounce(func, wait) {
     let timeout;
-    let lastCallTime = 0;
+    let lastCallTime = -Infinity;
 
     return function executedFunction(...args) {
-      const now = Date.now();
+      const now = nowMs();
       const timeSinceLastCall = now - lastCallTime;
 
       if (timeSinceLastCall >= wait) {
@@ -24,14 +31,15 @@
         return func.apply(this, args);
       }
 
+      const delay = Math.max(0, Math.min(wait, wait - timeSinceLastCall));
       const later = () => {
-        lastCallTime = Date.now();
+        lastCallTime = nowMs();
         timeout = null;
         func.apply(this, args);
       };
 
       clearTimeout(timeout);
-      timeout = setTimeout(later, wait - timeSinceLastCall);
+      timeout = setTimeout(later, delay);
     };
   }
 
@@ -57,38 +65,37 @@
       container.offsetParent?.clientWidth || window.innerWidth;
     const parentHeight =
       container.offsetParent?.clientHeight || window.innerHeight;
-    const bounds = store.getBounds();
+    const bounds = store.getBounds() || {
+      left: 70,
+      top: 10,
+      width: 25,
+      height: 80,
+    };
 
-    if (bounds) {
-      const left = (bounds.left / 100) * parentWidth;
-      const top = (bounds.top / 100) * parentHeight;
-      const width = (bounds.width / 100) * parentWidth;
-      const height = (bounds.height / 100) * parentHeight;
-      const clampedWidth = Math.max(200, Math.min(width, parentWidth * 0.9));
-      const clampedHeight = Math.max(150, Math.min(height, parentHeight * 0.9));
-      const clampedLeft = Math.max(
-        0,
-        Math.min(left, Math.max(0, parentWidth - clampedWidth)),
-      );
-      const clampedTop = Math.max(
-        0,
-        Math.min(top, Math.max(0, parentHeight - clampedHeight)),
-      );
-      container.style.left = `${clampedLeft}px`;
-      container.style.top = `${clampedTop}px`;
-      container.style.right = "auto";
-      container.style.bottom = "auto";
-      container.style.width = `${clampedWidth}px`;
-      container.style.height = `${clampedHeight}px`;
-      return;
-    }
-
-    container.style.left = "70%";
-    container.style.top = "10%";
+    const maxWidth = Math.max(0, parentWidth * 0.9);
+    const maxHeight = Math.max(0, parentHeight * 0.9);
+    const minWidth = Math.min(200, maxWidth);
+    const minHeight = Math.min(150, maxHeight);
+    const left = (bounds.left / 100) * parentWidth;
+    const top = (bounds.top / 100) * parentHeight;
+    const width = (bounds.width / 100) * parentWidth;
+    const height = (bounds.height / 100) * parentHeight;
+    const clampedWidth = Math.max(minWidth, Math.min(width, maxWidth));
+    const clampedHeight = Math.max(minHeight, Math.min(height, maxHeight));
+    const clampedLeft = Math.max(
+      0,
+      Math.min(left, Math.max(0, parentWidth - clampedWidth)),
+    );
+    const clampedTop = Math.max(
+      0,
+      Math.min(top, Math.max(0, parentHeight - clampedHeight)),
+    );
+    container.style.left = `${clampedLeft}px`;
+    container.style.top = `${clampedTop}px`;
     container.style.right = "auto";
     container.style.bottom = "auto";
-    container.style.width = "25%";
-    container.style.height = "80%";
+    container.style.width = `${clampedWidth}px`;
+    container.style.height = `${clampedHeight}px`;
   }
 
   function disableIframePointerEvents(element, disable) {
@@ -253,31 +260,27 @@
         element.offsetParent?.clientHeight || window.innerHeight;
 
       if (direction.includes("e")) {
-        nextWidth = Math.min(
-          Math.max(MIN_WIDTH, startWidth + deltaX),
-          parentWidth - startLeft - PADDING,
-        );
+        const maxW = Math.max(0, parentWidth - startLeft - PADDING);
+        const minW = Math.min(MIN_WIDTH, maxW);
+        nextWidth = Math.min(Math.max(minW, startWidth + deltaX), maxW);
         nextLeft = startLeft;
       } else if (direction.includes("w")) {
-        const dx = Math.max(
-          -startLeft,
-          Math.min(deltaX, startWidth - MIN_WIDTH),
-        );
+        const minDx = -Math.max(0, startLeft);
+        const maxDx = Math.max(minDx, startWidth - MIN_WIDTH);
+        const dx = Math.max(minDx, Math.min(deltaX, maxDx));
         nextLeft = startLeft + dx;
         nextWidth = startWidth - dx;
       }
 
       if (direction.includes("s")) {
-        nextHeight = Math.min(
-          Math.max(MIN_HEIGHT, startHeight + deltaY),
-          parentHeight - startTop - PADDING,
-        );
+        const maxH = Math.max(0, parentHeight - startTop - PADDING);
+        const minH = Math.min(MIN_HEIGHT, maxH);
+        nextHeight = Math.min(Math.max(minH, startHeight + deltaY), maxH);
         nextTop = startTop;
       } else if (direction.includes("n")) {
-        const dy = Math.max(
-          -startTop,
-          Math.min(deltaY, startHeight - MIN_HEIGHT),
-        );
+        const minDy = -Math.max(0, startTop);
+        const maxDy = Math.max(minDy, startHeight - MIN_HEIGHT);
+        const dy = Math.max(minDy, Math.min(deltaY, maxDy));
         nextTop = startTop + dy;
         nextHeight = startHeight - dy;
       }

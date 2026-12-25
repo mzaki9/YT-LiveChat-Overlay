@@ -170,29 +170,26 @@
       doc.body.appendChild(menu);
     }
 
-    doc.addEventListener(
-      "click",
-      (e) => {
-        closeAllTooltips();
+    const onDocClick = (e) => {
+      closeAllTooltips();
 
-        const clickedMenu = e.target.closest(".yt-overlay-banner-menu");
-        if (!clickedMenu) {
-          closeCustomBannerMenu();
-        }
+      const clickedMenu = e.target.closest(".yt-overlay-banner-menu");
+      if (!clickedMenu) {
+        closeCustomBannerMenu();
+      }
 
-        const bannerBtn = e.target.closest(
-          "yt-button-renderer.yt-live-chat-banner-header-renderer, yt-live-chat-banner-header-renderer button, yt-live-chat-banner-header-renderer yt-button-shape",
-        );
-        if (
-          bannerBtn &&
-          !bannerBtn.classList.contains("yt-overlay-banner-close-btn")
-        ) {
-          e.stopPropagation();
-          showCustomBannerMenu(bannerBtn);
-        }
-      },
-      true,
-    );
+      const bannerBtn = e.target.closest(
+        "yt-button-renderer.yt-live-chat-banner-header-renderer, yt-live-chat-banner-header-renderer button, yt-live-chat-banner-header-renderer yt-button-shape",
+      );
+      if (
+        bannerBtn &&
+        !bannerBtn.classList.contains("yt-overlay-banner-close-btn")
+      ) {
+        e.stopPropagation();
+        showCustomBannerMenu(bannerBtn);
+      }
+    };
+    doc.addEventListener("click", onDocClick, true);
 
     function ensureBannerControls() {
       const headers = doc.querySelectorAll(
@@ -293,6 +290,27 @@
         subtree: true,
       });
     }
+
+    doc._ytOverlayBannerInteractionsTeardown = () => {
+      observer.disconnect();
+      if (bannerControlsRaf) {
+        cancelAnimationFrame(bannerControlsRaf);
+        bannerControlsRaf = 0;
+      }
+      doc.removeEventListener("click", onDocClick, true);
+      closeCustomBannerMenu();
+      const closeButtons = doc.querySelectorAll(".yt-overlay-banner-close-btn");
+      for (const btn of closeButtons) {
+        btn.remove();
+      }
+      const dismissed = doc.querySelectorAll(".yt-overlay-dismissed");
+      for (const el of dismissed) {
+        el.classList.remove("yt-overlay-dismissed");
+        el.style.removeProperty("display");
+      }
+      delete doc._ytOverlayBannerInteractionsInit;
+      delete doc._ytOverlayBannerInteractionsTeardown;
+    };
   }
 
   function applyTheme(iframe, themeState) {
@@ -341,8 +359,12 @@
   function clearTheme(iframe) {
     if (!iframe) return;
     try {
-      const rootEl = iframe.contentDocument?.documentElement;
+      const doc = iframe.contentDocument;
+      const rootEl = doc?.documentElement;
       if (!rootEl) return;
+      if (typeof doc._ytOverlayBannerInteractionsTeardown === "function") {
+        doc._ytOverlayBannerInteractionsTeardown();
+      }
       for (const attr of CHAT_THEME_ATTRS) {
         rootEl.removeAttribute(attr);
       }

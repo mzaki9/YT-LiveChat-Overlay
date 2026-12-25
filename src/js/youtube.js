@@ -206,7 +206,10 @@
     if (!currentHref || currentHref.includes("about:blank")) return false;
 
     // Direct match by ?v= query parameter (live chat)
-    if (currentHref.includes(videoId)) return true;
+    try {
+      const parsed = new URL(currentHref, window.location.origin);
+      if (parsed.searchParams.get("v") === videoId) return true;
+    } catch {}
 
     // Check if the current continuation matches page's continuation for new video
     const pageContinuation = getPageContinuation();
@@ -265,6 +268,13 @@
 
     // Only on fresh initial page load (where it has never been stamped from a previous video)
     if (isReplayChatIframe(iframe) || isLiveChatIframe(iframe)) {
+      if (isReplayChatIframe(iframe)) {
+        const pageContinuation = getPageContinuation();
+        const currentHref = getIframeHref(iframe);
+        if (pageContinuation && !currentHref.includes(pageContinuation)) {
+          return false;
+        }
+      }
       iframe.setAttribute("data-yt-overlay-video", videoId);
       return true;
     }
@@ -390,28 +400,29 @@
   }
 
   function isLiveBroadcast() {
-    return getCachedSignal("liveBroadcast", () => {
-      const moviePlayerLive = getMoviePlayerLiveState();
-      if (moviePlayerLive === true) return true;
+    const moviePlayerLive = getMoviePlayerLiveState();
+    if (moviePlayerLive === true) return true;
 
-      const watchFlexy = document.querySelector("ytd-watch-flexy");
-      const watchGrid = document.querySelector("ytd-watch-grid");
-      if (
-        watchFlexy?.hasAttribute("is-live-now") ||
-        watchGrid?.hasAttribute("is-live-now")
+    const watchFlexy = document.querySelector("ytd-watch-flexy");
+    const watchGrid = document.querySelector("ytd-watch-grid");
+    if (
+      watchFlexy?.hasAttribute("is-live-now") ||
+      watchGrid?.hasAttribute("is-live-now")
+    ) {
+      return true;
+    }
+
+    if (
+      document.querySelector(
+        ".ytp-time-display.ytp-live, .ytp-live-badge.ytp-live-badge-is-livehead",
       )
-        return true;
+    ) {
+      return true;
+    }
 
-      if (
-        document.querySelector(
-          ".ytp-time-display.ytp-live, .ytp-live-badge.ytp-live-badge-is-livehead",
-        )
-      ) {
-        return true;
-      }
+    if (moviePlayerLive === false) return false;
 
-      if (moviePlayerLive === false) return false;
-
+    return getCachedSignal("liveBroadcastFallback", () => {
       const initialLive = getInitialPlayerResponseLiveState();
       if (initialLive !== null) return initialLive;
 
@@ -423,6 +434,7 @@
   }
 
   function hasArchiveReplaySignal() {
+    if (isLiveBroadcast()) return false;
     const iframe = getLiveChatIframe();
     if (
       iframe &&
@@ -808,6 +820,14 @@
     if (moviePlayerId) return moviePlayerId;
     const playerData = moviePlayer?.getVideoData?.();
     if (playerData?.video_id) return playerData.video_id;
+
+    let isWatchOrLivePage = false;
+    try {
+      const parsed = new URL(window.location.href);
+      isWatchOrLivePage =
+        parsed.pathname === "/watch" || parsed.pathname.startsWith("/live/");
+    } catch {}
+    if (!isWatchOrLivePage) return null;
 
     try {
       if (window.ytInitialPlayerResponse?.videoDetails?.videoId) {

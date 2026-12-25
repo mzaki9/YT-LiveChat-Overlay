@@ -20,6 +20,7 @@
 
     let isRunning = false;
     let layoutObserver = null;
+    let observingWatch = false;
     let pendingRaf = null;
     let boundListeners = null;
 
@@ -49,7 +50,26 @@
       return isRunning && isTheaterActive() && isTargetVideo();
     }
 
+    function ensureWatchObserved() {
+      if (observingWatch || !layoutObserver) return;
+      const watch = document.querySelector(WATCH_CONTAINERS);
+      if (!watch) return;
+      layoutObserver.observe(watch, {
+        attributes: true,
+        attributeFilter: ["theater", "fullscreen", "class", "style"],
+        childList: true,
+      });
+      observingWatch = true;
+    }
+
     function applyLayout() {
+      ensureWatchObserved();
+      if (
+        document.documentElement.hasAttribute("data-yt-overlay-theater-active")
+      ) {
+        cleanLayout();
+        return;
+      }
       if (!shouldApplyLayout()) {
         cleanLayout();
         return;
@@ -107,14 +127,8 @@
         }
       });
 
-      const watch = document.querySelector(WATCH_CONTAINERS);
-      if (watch) {
-        layoutObserver.observe(watch, {
-          attributes: true,
-          attributeFilter: ["theater", "fullscreen", "class", "style"],
-          childList: true,
-        });
-      }
+      observingWatch = false;
+      ensureWatchObserved();
 
       layoutObserver.observe(document.documentElement, {
         attributes: true,
@@ -169,6 +183,7 @@
         layoutObserver.disconnect();
         layoutObserver = null;
       }
+      observingWatch = false;
 
       removeEventListeners();
       cleanLayout();

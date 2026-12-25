@@ -165,18 +165,28 @@
   }
 
   function setBounds(bounds, options = {}) {
-    if (!bounds) return;
+    if (!bounds || typeof bounds !== "object") return false;
+    const rawLeft = Number(bounds.left);
+    const rawTop = Number(bounds.top);
+    const rawWidth = Number(bounds.width);
+    const rawHeight = Number(bounds.height);
+    if (
+      !Number.isFinite(rawLeft) ||
+      !Number.isFinite(rawTop) ||
+      !Number.isFinite(rawWidth) ||
+      !Number.isFinite(rawHeight)
+    ) {
+      return false;
+    }
+
     const entries = [
-      ["chatOverlayLeft", bounds.left],
-      ["chatOverlayTop", bounds.top],
-      ["chatOverlayWidth", bounds.width],
-      ["chatOverlayHeight", bounds.height],
+      ["chatOverlayLeft", Math.max(0, Math.min(100, rawLeft))],
+      ["chatOverlayTop", Math.max(0, Math.min(100, rawTop))],
+      ["chatOverlayWidth", Math.max(1, Math.min(100, rawWidth))],
+      ["chatOverlayHeight", Math.max(1, Math.min(100, rawHeight))],
     ];
-    for (const [storageKey, val] of entries) {
-      const num = Number(val);
-      if (Number.isFinite(num)) {
-        safeSetItem(storageKey, num.toFixed(2));
-      }
+    for (const [storageKey, num] of entries) {
+      safeSetItem(storageKey, num.toFixed(2));
     }
     if (options.notify !== false) {
       const nextBounds = getBounds();
@@ -185,6 +195,7 @@
         listener("bounds", nextBounds, snapshot);
       }
     }
+    return true;
   }
 
   root.store = {
