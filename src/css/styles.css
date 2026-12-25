@@ -301,20 +301,29 @@ ytd-watch-grid[theater]:not([fullscreen]) #lock-chat-overlay {
 }
 
 #settings-icon {
-  position: absolute;
-  top: 2px;
-  right: 16px;
-  width: 16px;
-  height: 16px;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  margin-right: -4px;
+  border-radius: 6px;
   opacity: 0;
-  transition: opacity 0.2s ease;
+  transition: opacity 0.2s ease, background-color 0.15s ease;
   cursor: pointer;
   color: var(--yt-sys-color-baseline--text-primary, #f1f1f1);
   z-index: 2147483649;
 }
 
-#drag-handle:hover #settings-icon {
+#drag-handle:hover #settings-icon,
+#overlay-chat-container.settings-open #settings-icon,
+#settings-icon:focus-visible {
   opacity: 1;
+}
+
+#settings-icon:hover {
+  background-color: rgba(255, 255, 255, 0.12);
 }
 
 #settings-panel {

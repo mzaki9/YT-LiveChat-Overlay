@@ -12,7 +12,7 @@
     "build:firefox": "node scripts/build.js firefox",
     "lint": "node scripts/lint.js && biome check .",
     "format": "biome format --write .",
-    "test": "node scripts/lint.js",
+    "test": "node scripts/lint.js && node --test test/invariants.test.js",
     "start": "web-ext run",
     "start:chrome": "web-ext run -t chromium"
   },
